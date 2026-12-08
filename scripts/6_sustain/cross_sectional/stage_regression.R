@@ -12,7 +12,7 @@ library(tidyr)
 # === Setup ======
 
 # Set where to find files
-ROOT.OUTPUT <- '/Users/earnestt1234/Desktop/atstaging/'
+ROOT.OUTPUT <- '~/Desktop/atstaging'
 
 odir <- file.path(ROOT.OUTPUT, 'plots', 'sustain', 'stage_regression')
 dir.create(odir, showWarnings = F)

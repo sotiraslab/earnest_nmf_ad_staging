@@ -9,7 +9,7 @@ library(tibble)
 library(tidyr)
 
 # === Setup ======
-ROOT.OUTPUT <- '/Users/earnestt1234/Desktop/atstaging'
+ROOT.OUTPUT <- '~/Desktop/atstaging'
 path.master <- file.path(ROOT.OUTPUT, 'filesForR', 'master_with_nps.csv')
 path.braak <- file.path(ROOT.OUTPUT, 'filesForR', 'braak_wscores.csv')
 
@@ -45,8 +45,12 @@ master <- master %>%
     across(all_of(composites), function(x) ifelse(is.infinite(x), NA, x))
     )
 
-braak <- read.csv(path.braak)
-master <- left_join(master, braak, by=c('Subject', 'Session'))
+# Note: on rerunning these scripts, I saved a version of
+# master_with_nps.csv which also has the AA stages
+# so these were removed, but when running from scratch they may be needed
+# braak <- read.csv(path.braak)
+# master <- left_join(master, braak, by=c('Subject', 'Session'))
+
 master <- master %>%
   mutate(AAStage = AA2024BiologicalStage,
          AAStage = recode(

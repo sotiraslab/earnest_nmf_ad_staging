@@ -16,12 +16,22 @@ wdata = master[master.columns[master.columns.str.contains('WScore')]].copy().to_
 
 # load sustain
 training_sustain = SustainManager(os.path.join(root_output, 'sustain', 'training'))
+training_sustain.update_output_folder(os.path.join(root_output, 'sustain', 'training'))
 validation_sustain = SustainManager(os.path.join(root_output, 'sustain', 'validation'))
+validation_sustain.update_output_folder(os.path.join(root_output, 'sustain', 'validation'))
 
 # predictions
+print('Generating training predictions...')
 tmodel_predictions = training_sustain.predict(wdata, n_subtypes=3, prefix='Training')
+print('Done.')
+
+print('Generating validation predictions...')
 vmodel_predictions = validation_sustain.predict(wdata, n_subtypes=3, prefix='Validation')[['ValidationMLSubtype', 'ValidationMLStage', 'ValidationMLSubtypeRAW', 'ValidationSubtypeValid']]
+print('Done.')
+
+print('Generating S7 predictions...')
 s7_predictions = training_sustain.predict(wdata, n_subtypes=7, prefix='S7')[['S7MLSubtype', 'S7MLStage']]
+print('Done.')
 
 features = pd.concat([master[['Subject', 'Session']], tmodel_predictions, vmodel_predictions, s7_predictions], axis=1)
 

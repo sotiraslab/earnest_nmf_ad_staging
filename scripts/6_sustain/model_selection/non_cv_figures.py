@@ -16,7 +16,9 @@ training_dir = os.path.join(root_output, 'sustain', 'training')
 validation_dir = os.path.join(root_output, 'sustain', 'validation')
 
 training = SustainManager(training_dir)
+training.update_output_folder(training_dir)
 validation = SustainManager(validation_dir)
+validation.update_output_folder(validation_dir)
 
 # plotting output
 odir = os.path.join(root_output, 'plots', 'sustain', 'model_selection')

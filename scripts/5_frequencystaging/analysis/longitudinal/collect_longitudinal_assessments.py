@@ -156,6 +156,8 @@ oasis_mmse = longitudinal_features(bl, clinical, long_features=['MMSE'], long_su
 #%% HABS-HD
 # =====
 
+# TODO: Can't access now, need to redownload HABS-HD data, most likely from CUBIC
+
 # # load tabular data
 # tabular_folder = '/ceph/chpc/shared/aristeidis_sotiras_group/aris_data/HABS-HD/tabular'
 

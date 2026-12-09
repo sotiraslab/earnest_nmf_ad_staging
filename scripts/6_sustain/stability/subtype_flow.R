@@ -7,7 +7,7 @@ library(stringr)
 library(tibble)
 library(tidyr)
 
-ROOT.OUTPUT <-'/Users/earnestt1234/Desktop/atstaging'
+ROOT.OUTPUT <-'~/Desktop/atstaging'
 PLOT.SMAX <- 7
 
 odir <- file.path(ROOT.OUTPUT, 'plots', 'sustain', 'stability')

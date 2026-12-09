@@ -9,7 +9,7 @@ library(tidyr)
 # ===== Config =====
 
 # Set configuration
-ROOT.OUTPUT <- '/Users/earnestt1234/Desktop/atstaging/'
+ROOT.OUTPUT <- '~/Desktop/atstaging/'
 
 odir <- file.path(ROOT.OUTPUT, 'plots', 'sustain', 'stability')
 dir.create(odir, showWarnings = F)

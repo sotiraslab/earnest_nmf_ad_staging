@@ -7,7 +7,7 @@ library(this.path)
 library(tidyr)
 
 # Set where to find files
-ROOT.OUTPUT <- '/Users/earnestt1234/Desktop/atstaging/'
+ROOT.OUTPUT <- '~/Desktop/atstaging/'
 
 # Load data
 PATH.DATA <- file.path(ROOT.OUTPUT, 'filesForR', 'master_with_sustain.csv')

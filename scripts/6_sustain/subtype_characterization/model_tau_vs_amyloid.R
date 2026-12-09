@@ -6,7 +6,7 @@ library(jsonlite)
 library(stringr)
 library(tidyr)
 
-ROOT.OUTPUT <- '/Users/earnestt1234/Desktop/atstaging/'
+ROOT.OUTPUT <- '~/Desktop/atstaging/'
 
 odir <- file.path(ROOT.OUTPUT, 'plots', 'sustain', 'tau_v_amyloid')
 dir.create(odir, showWarnings = F)

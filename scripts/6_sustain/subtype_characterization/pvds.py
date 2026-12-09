@@ -35,7 +35,7 @@ validation.sustain.biomarker_labels = [
 biomarker_order = [training.sustain.biomarker_labels.index(s) for s in comp_order]
 
 # helper func
-def plot_pvd(sustain, n_subtypes, keyword, colors=None):
+def plot_pvd(sustain, n_subtypes, keyword):
 
     figs = sustain.combine_cross_validated_sequences(
         N_subtypes=n_subtypes,
@@ -43,9 +43,9 @@ def plot_pvd(sustain, n_subtypes, keyword, colors=None):
         separate_subtypes=True,
         biomarker_order=biomarker_order,
         figsize=(2.2, 1.7),
-        custom_biomarker_colors=colors,
         stage_font_size=5,
-        label_font_size=5
+        label_font_size=5,
+        cmap = 'black'
     )
 
     for i, fig in enumerate(figs[0]):

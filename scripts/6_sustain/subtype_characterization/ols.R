@@ -5,7 +5,7 @@ library(jsonlite)
 library(stringr)
 library(tidyr)
 
-ROOT.OUTPUT <- '/Users/earnestt1234/Desktop/atstaging/'
+ROOT.OUTPUT <- '~/Desktop/atstaging/'
 
 master.path <- file.path(ROOT.OUTPUT, 'filesForR', 'master_with_sustain.csv')
 master <- read.csv(master.path)

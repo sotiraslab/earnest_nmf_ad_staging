@@ -45,7 +45,7 @@ for w in w_values:
     
     # other parameters
     N_startpoints = 25
-    N_S_max = 10
+    N_S_max = 7
     N_iterations_MCMC = int(1e5)
     
     # i/o

@@ -440,21 +440,26 @@ class SustainManager:
             if not dry:
                 execute(command)
 
-    def run_main(self, dry=False):
+    def run_main(self, dry=False, slurm=True):
 
         # ensure setup
         self.setup()
 
-        account = get('slurm', 'account')
-        partition = get('slurm', 'partition')
+        if slurm:
+            account = get('slurm', 'account')
+            partition = get('slurm', 'partition')
 
-        command = [
-            'sbatch','-n', '1', '-N', '1', '-J', os.path.basename(os.path.normpath(self.sustain_output_folder)), '-t', '24:00:00', '--mem=4G',
-            '--account', account, '--partition', partition, '-o', self.path_main_log, self.path_main_bash_script
-        ]
+            command = [
+                'sbatch','-n', '1', '-N', '1', '-J', os.path.basename(os.path.normpath(self.sustain_output_folder)), '-t', '24:00:00', '--mem=4G',
+                '--account', account, '--partition', partition, '-o', self.path_main_log, self.path_main_bash_script
+            ]
+        else:
+            command = [
+                'bash',self.path_main_bash_script
+            ]
 
         print()
-        print('SLURM Command:')
+        print('Command:')
         print()
         print(' '.join(command))
         print()

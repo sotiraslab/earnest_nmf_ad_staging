@@ -273,7 +273,10 @@ def list_loni_images(directory, show_count=True, count_every=100):
                             print(f'Catalogued {c} images...')
 
     print(f'\nFinished; found {c} images.\n')
-    return pd.DataFrame(rows)
+    output = pd.DataFrame(rows)
+    if output.empty:
+        output = pd.DataFrame(columns=['Subject', 'Sequence', 'Date', 'FileType', 'ImageID', 'Path'])
+    return output   
 
 def _nstring(df, subject_col='Subject'):
     return f'{len(df[subject_col].unique())} subject(s), {len(df)} scan(s)'

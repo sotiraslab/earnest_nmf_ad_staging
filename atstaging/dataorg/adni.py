@@ -76,18 +76,19 @@ def create_preproc_table(subject_table, download_table):
 
     return df
 
-def create_feature_table(preproc_table, tabular_folder):
+def create_feature_table(preproc_table, tabular_folder, apply_filters=True):
     
     # load tables
     amyloid = load_csv_by_match(tabular_folder, 'UCBERKELEY_AMY')
     apoe = load_csv_by_match(tabular_folder, 'APOERES')
     cdr = load_csv_by_match(tabular_folder, 'CDR')
     demog = load_csv_by_match(tabular_folder, 'PTDEMOG')
-    first_visit = load_csv_by_match(tabular_folder, 'First_Visit')
+    first_visit = load_csv_by_match(tabular_folder, 'Study_Entry')
 
     # Age
-    first_visit['BaselineAge'] = first_visit['subject_age']
-    first_visit['BaselineDate'] = pd.to_datetime(first_visit['subject_date'])
+    print(first_visit.columns)
+    first_visit['BaselineAge'] = first_visit['entry_age']
+    first_visit['BaselineDate'] = pd.to_datetime(first_visit['entry_date'])
     features = add_features_by_subject(preproc_table, first_visit,
                                     fields=['BaselineAge', 'BaselineDate'],
                                     a_subject='Subject', b_subject='subject_id')
@@ -127,9 +128,14 @@ def create_feature_table(preproc_table, tabular_folder):
     report_missingness(features)
     
     # assign training/validation
-    final = apply_amyloid_pos_filter(features)
-    final = assign_training_validation(final)
+    destination_col = 'Division'
+    if apply_filters:
+        final = apply_amyloid_pos_filter(features)
+        final = assign_training_validation(final, destination_col=destination_col)
+    else:
+        final = features.copy()
+        final[destination_col] = 'NotApplicable'
 
     report_feature_distribution(final)
 
-    return final
+    return features

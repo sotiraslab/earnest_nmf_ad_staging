@@ -84,7 +84,7 @@ def create_preproc_table(subject_table, download_table):
 
     return df
 
-def create_feature_table(preproc_table, tabular_folder):
+def create_feature_table(preproc_table, tabular_folder, apply_filters=True):
 
     features = preproc_table.copy() 
 
@@ -135,8 +135,13 @@ def create_feature_table(preproc_table, tabular_folder):
     report_missingness(features)
 
     # assign training/validation
-    final = apply_amyloid_pos_filter(features)
-    final = assign_training_validation(final)
+    destination_col = 'Division'
+    if apply_filters:
+        final = apply_amyloid_pos_filter(features)
+        final = assign_training_validation(final, destination_col=destination_col)
+    else:
+        final = features.copy()
+        final[destination_col] = 'NotApplicable'
 
     report_feature_distribution(final)
 

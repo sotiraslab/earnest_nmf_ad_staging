@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from atstaging.dataorg.utils import (
+    apply_amyloid_pos_filter,
     assign_training_validation,
     link_modalities,
     nan_compare,
@@ -250,3 +251,89 @@ def create_feature_table(preproc_table, nacc_uds, gap_imaging_visit='120D', verb
         report_feature_distribution(feature_table)
 
     return feature_table
+
+def create_feature_table_nacc74(preproc_table, nacc_uds, gap_imaging_visit='120D', verbose=True, apply_filters=True):
+    
+    nacc = nacc_uds
+
+    # make dataset more manageable in terms of columns
+    desired_columns = [
+        'NACCID',
+        'NACCADC', # ADRC
+        'VISITDATE',
+        'NACCFDYS', # Days since baseline visit
+        'NACCAGE',
+        'BIRTHYR',
+        'BIRTHMO',
+        'NACCSEX',
+        'AMYLPET',
+        'CDRSUM',
+        'CDRGLOB',
+        'NACCAPOE',
+        'NACCNE4S',
+    ]
+    naccsub = nacc[desired_columns].copy()
+
+    # link the imaging data to the clinical/cog data
+    preproc_table['TauAmyloidMeanDate'] = pd.to_datetime(preproc_table['TauAmyloidMeanDate'])
+    naccsub['VisitDate'] = pd.to_datetime(naccsub['VISITDATE'])
+    merged = preproc_table.merge(naccsub, how='left', left_on='Subject', right_on='NACCID')
+    merged = merged.loc[~merged['VisitDate'].isna(), :]
+    merged['GapToVisit'] = merged['TauAmyloidMeanDate'] - merged['VisitDate']
+    merged['GapToVisitAbs'] = merged['GapToVisit'].abs()
+    by_imaging = merged.groupby(['Subject', 'TauAmyloidMeanDate'])['GapToVisitAbs'].idxmin()
+    grouped = merged.loc[by_imaging, :]
+
+    # Recoding
+
+    # >>> Age
+    birthage = pd.to_datetime(
+        {'year': grouped['BIRTHYR'],
+        'month': grouped['BIRTHMO'],
+        'day': 15}
+    )
+
+    grouped['Age'] = (grouped['TauAmyloidMeanDate'] - birthage).dt.total_seconds() / (60 * 60 * 24 * 365.25)
+
+    # >>> Sex
+    grouped['SexMale'] = (grouped['NACCSEX'] == 1).astype(float)
+
+    # >>> APOE
+    grouped['HasE4'] = nan_compare(grouped['NACCNE4S'], 'eq', 1)
+    grouped.loc[grouped['NACCNE4S'].eq(9), 'HasE4'] = pd.NA
+
+    # >>> amyloid
+    grouped['AmyloidPositive'] = grouped['AMYLPET'].map({
+        0: 0.0,
+        1: 1.0,
+        8: None,
+        -4: None,
+    })
+
+    # >>> CDR
+    grouped['CDR'] = grouped['CDRGLOB']
+    grouped['CDRSumBoxes'] = grouped['CDRSUM']
+    grouped['CDRBinned'] = grouped['CDR']
+    grouped.loc[grouped['CDRBinned'].ge(1), 'CDRBinned'] = 1
+    grouped['CDRBinned'] = grouped['CDRBinned'].map({0: '0.0', 0.5: '0.5', 1.0: '1.0+'})
+
+    grouped.loc[grouped['GapToVisitAbs'].gt(pd.Timedelta(gap_imaging_visit)), ['AmyloidPositive', 'CDR', 'CDRSumBoxes', 'CDRBinned']] = np.nan
+
+    # filter columns
+    keep_columns = list(preproc_table.columns) + ['Age', 'SexMale', 'HasE4', 'AmyloidPositive', 'CDR', 'CDRSumBoxes', 'CDRBinned']
+    grouped_small = grouped[keep_columns].copy()
+
+    report_missingness(grouped_small)
+    
+    # assign training/validation
+    destination_col = 'Division'
+    if apply_filters:
+        final = apply_amyloid_pos_filter(grouped_small)
+        final = assign_training_validation(final, destination_col=destination_col)
+    else:
+        final = grouped_small.copy()
+        final[destination_col] = 'NotApplicable'
+
+    report_feature_distribution(final)
+
+    return final

@@ -11,6 +11,7 @@ from atstaging.dataorg.utils import (
     add_features_by_date,
     add_features_by_subject,
     add_features_by_viscode,
+    apply_amyloid_pos_filter,
     assign_training_validation,
     bin_cdr,
     get_bids_entities,
@@ -116,7 +117,7 @@ def create_preproc_table(amyloid_conversion_csv, tau_conversion_csv, mri_convers
 
     return linked
 
-def create_feature_table(preproc_table, oasis3_demographics, oasis3_cdr, oasis3_centiloid, basedate=None):
+def create_feature_table(preproc_table, oasis3_demographics, oasis3_cdr, oasis3_centiloid, basedate=None, apply_filters=True):
     if basedate is None:
         basedate = pd.Timestamp(year=2001, month=1, day=1)
 
@@ -146,7 +147,15 @@ def create_feature_table(preproc_table, oasis3_demographics, oasis3_cdr, oasis3_
     features = features[list(preproc_table.columns) + ['Age', 'SexMale', 'HasE4', 'AmyloidPositive', 'CDR', 'CDRSumBoxes', 'CDRBinned']]
     report_missingness(features)
 
-    final = assign_training_validation(features)
+    # assign training/validation
+    destination_col = 'Division'
+    if apply_filters:
+        final = apply_amyloid_pos_filter(features)
+        final = assign_training_validation(final, destination_col=destination_col)
+    else:
+        final = features.copy()
+        final[destination_col] = 'NotApplicable'
+
     report_feature_distribution(final)
 
     return final

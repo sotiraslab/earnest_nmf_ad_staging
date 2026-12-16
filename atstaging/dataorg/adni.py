@@ -138,4 +138,4 @@ def create_feature_table(preproc_table, tabular_folder, apply_filters=True):
 
     report_feature_distribution(final)
 
-    return features
+    return final

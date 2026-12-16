@@ -19,10 +19,33 @@ from atstaging.dataorg.utils import load_loni_downloads_with_caching
 set_config('main')
 OUTPUT_FOLDER = get('output_directory')
 setup_outputs_folder(OUTPUT_FOLDER)
+BASEDATE = pd.Timestamp(year=2001, month=1, day=1)
 
 #%% A4
 
-# Need to wait on access to cluster
+A4_FBP = 'E:/atproc_extra_processing/raw_downloads/A4/FBP'
+A4_FTP = 'E:/atproc_extra_processing/raw_downloads/A4/FTP'
+A4_T1 = 'E:/atproc_extra_processing/raw_downloads/A4/T1'
+A4_SUBJINFO = os.path.expanduser('~/Desktop/studydata/a4/Derived Data/SUBJINFO.csv')
+A4_PET_VA = os.path.expanduser('~/Desktop/studydata/a4/External Data/imaging_PET_VA.csv')
+A4_CDR = os.path.expanduser('~/Desktop/studydata/a4/Raw Data/cdr.csv')
+
+# MAIN
+a4_proctable = a4.create_preproc_table(
+    fbp_directory=A4_FBP,
+    ftp_directory=A4_FTP,
+    t1_directory=A4_T1,
+    basedate=BASEDATE
+)
+a4_proctable.insert(0, 'DataSet', 'A4')
+a4_features = a4.create_feature_table(
+    preproc=a4_proctable,
+    path_a4_subjinfo=A4_SUBJINFO,
+    path_a4_petva=A4_PET_VA,
+    path_a4_cdr=A4_CDR,
+    basedate=BASEDATE,
+    apply_filters=False
+)
 
 #%% ADNI
 
@@ -130,7 +153,7 @@ downloads = load_loni_downloads_with_caching('scan', cachedir=CACHEDIR, download
 subject_table = scan.create_subject_table(PET_SEARCH, MRI_SEARCH)
 scan_proctable = scan.create_preproc_table(subject_table, downloads)
 scan_proctable.insert(0, 'DataSet', 'SCAN')
-scan_features = scan.create_feature_table_nacc74(scan_proctable, nacc_uds=nacc_uds)
+scan_features = scan.create_feature_table_nacc74(scan_proctable, nacc_uds=nacc_uds, apply_filters=False)
 
 
 #%% FINAL: Compare to already process

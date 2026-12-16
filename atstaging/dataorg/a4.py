@@ -5,6 +5,7 @@ import pandas as pd
 from atstaging.dataorg.utils import (
     add_features_by_date, 
     add_features_by_subject,
+    apply_amyloid_pos_filter,
     assign_training_validation,
     bin_cdr,
     link_modalities,
@@ -52,7 +53,7 @@ def create_preproc_table(fbp_directory, ftp_directory, t1_directory,
 
     return linked
 
-def create_feature_table(preproc, path_a4_subjinfo, path_a4_petva, path_a4_cdr, basedate):
+def create_feature_table(preproc, path_a4_subjinfo, path_a4_petva, path_a4_cdr, basedate, apply_filters=True):
     # Age, SexMale, HasE4, AmyloidPositive, CDR, CDRSumBoxes, CDRBinned
     features = preproc.copy()
     
@@ -82,7 +83,15 @@ def create_feature_table(preproc, path_a4_subjinfo, path_a4_petva, path_a4_cdr, 
     features = features[list(preproc.columns) + ['Age', 'SexMale', 'HasE4', 'AmyloidPositive', 'CDR', 'CDRSumBoxes', 'CDRBinned']]
     report_missingness(features)
     
-    final = assign_training_validation(features)
+    # assign training/validation
+    destination_col = 'Division'
+    if apply_filters:
+        final = apply_amyloid_pos_filter(features)
+        final = assign_training_validation(final, destination_col=destination_col)
+    else:
+        final = features.copy()
+        final[destination_col] = 'NotApplicable'
+
     report_feature_distribution(final)
 
     return final

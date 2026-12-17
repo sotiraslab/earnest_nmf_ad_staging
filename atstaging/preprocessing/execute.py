@@ -41,7 +41,7 @@ def check_wsl_command_available(command_name):
 def execute_from_wsl(command, *args, **kwargs):
     """Run a command in WSL and return the CompletedProcess."""
     wsl_command = ["wsl", "-e", "bash", "-lic", " ".join(command)]
-    print(wsl_command)
+    # print(wsl_command)
     execute(wsl_command, *args, **kwargs)
 
 def get_wsl_path(path):

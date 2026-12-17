@@ -16,7 +16,7 @@ import tempfile
 import nibabel as nib
 from nilearn.image import smooth_img
 
-from atstaging.preprocessing.execute import execute, get_cli_path
+from atstaging.preprocessing.execute import execute, get_cli_path, execute_from_wsl, get_wsl_path
 
 def _get_next_smoothing_dimension(measured, target, xyz_cycle, tolerance=0.5):
     smoothness_complete = _smoothness_achieved_by_dimension(measured, target, tolerance)
@@ -44,39 +44,42 @@ def _get_next_smoothing_filter(current_filter, stepsize, measured, target, xyz_c
     new_filter[dim] += stepsize
     return new_filter
 
-def apply_3dFWHMx(imgpath, automask=True, difMAD=True, verbose=False):
+def apply_3dFWHMx(imgpath, automask=True, difMAD=True, verbose=False, wsl=False):
 
     with tempfile.TemporaryDirectory() as WORKINGDIR:
-        PROG = get_cli_path('3dFWHMx')
-        OUTPUT = os.path.join(WORKINGDIR, '3dfwhm.txt')
-        command = [PROG,
-                   '-input', imgpath,
-                   '-out', OUTPUT,
-                   '-acf', 'NULL']
-        if automask:
-            command += ['-automask']
-        if difMAD:
-            command += ['-2difMAD']
 
-        execute(command, verbose=verbose)
+        extra_args = []
+        if automask:
+            extra_args += ['-automask']
+        if difMAD:
+            extra_args += ['-2difMAD']
+
+        OUTPUT = os.path.join(WORKINGDIR, '3dfwhm.txt')
+        if wsl:
+            command = ['3dFWHMx', '-input', get_wsl_path(imgpath), '-out', get_wsl_path(OUTPUT), '-acf', 'NULL'] + extra_args
+            execute_from_wsl(command)
+        else:
+            PROG = get_cli_path('3dFWHMx')
+            command = [PROG, '-input', imgpath, '-out', OUTPUT, '-acf', 'NULL'] + extra_args
+            execute(command, verbose=verbose)
 
         with open(OUTPUT, 'r') as f:
             result = f.read()
 
         return tuple(float(i) for i in result.split())
 
-def apply_3dFWHMx_NIFTI(nifti, automask=True, difMAD=True, verbose=False):
+def apply_3dFWHMx_NIFTI(nifti, automask=True, difMAD=True, verbose=False, wsl=False):
 
     with tempfile.TemporaryDirectory() as WORKINGDIR:
         path = os.path.join(WORKINGDIR, 'img.nii.gz')
         nib.save(nifti, path)
-        fwhm = apply_3dFWHMx(path, automask=automask, difMAD=difMAD, verbose=verbose)
+        fwhm = apply_3dFWHMx(path, automask=automask, difMAD=difMAD, verbose=verbose, wsl=wsl)
     return fwhm
 
 def iterative_smoothing(imgpath, outpath, target_fwhm=(8, 8, 8),
                         start_fwhm=(0, 0, 0), stepsize=0.5,
                         tolerance=0.5, max_iterations=60,
-                        automask=True, difMAD=True, verbose=True):
+                        automask=True, difMAD=True, verbose=True, wsl=False):
 
     vprint = print if verbose else lambda *args, **kwargs: None
 
@@ -96,7 +99,7 @@ def iterative_smoothing(imgpath, outpath, target_fwhm=(8, 8, 8),
     vprint(f'Max iterations: {max_iterations}')
 
     orig_nii = nib.load(imgpath)
-    orig_fwhm = apply_3dFWHMx(imgpath, automask=automask, difMAD=difMAD)
+    orig_fwhm = apply_3dFWHMx(imgpath, automask=automask, difMAD=difMAD, wsl=wsl)
     vprint()
     vprint(f'Initial smoothness estimation: {orig_fwhm}')
 
@@ -136,7 +139,7 @@ def iterative_smoothing(imgpath, outpath, target_fwhm=(8, 8, 8),
 
         vprint(f'Applying smoothing kernel: {current_filter}')
         smoothed = smooth_img(orig_nii, fwhm=current_filter)
-        smoothed_fwhm = apply_3dFWHMx_NIFTI(smoothed, automask=automask, difMAD=difMAD)
+        smoothed_fwhm = apply_3dFWHMx_NIFTI(smoothed, automask=automask, difMAD=difMAD, wsl=wsl)
         vprint(f'Estimated resolution after smoothing: {smoothed_fwhm}')
 
         if _smoothness_achieved(measured=smoothed_fwhm,

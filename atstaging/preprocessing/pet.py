@@ -196,7 +196,7 @@ def prepare_registration_pet(pet, out_nifti=None,
             smoothstats = iterative_smoothing(TEMPIMAGE, TEMPIMAGE, target_fwhm=target_fwhm,
                                               start_fwhm=(0, 0, 0), stepsize=0.5,
                                               tolerance=0.5, max_iterations=75,
-                                              automask=True, difMAD=True, verbose=True)
+                                              automask=True, difMAD=True, verbose=True, wsl=wsl)
             INFO.update(smoothstats)
             print('- - -')
 

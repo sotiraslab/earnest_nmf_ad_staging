@@ -387,7 +387,7 @@ def at_mri_pipeline(subject, session, output_directory, t1_img,
             tsp('Creating pre-regsitration image for amyloid.')
 
             begin_command('amyloid-prereg')
-            out = prepare_registration_pet(amyloid_img, out_final=amy_prereg, target_fwhm=target_prereg_fwhm)
+            out = prepare_registration_pet(amyloid_img, out_final=amy_prereg, target_fwhm=target_prereg_fwhm, wsl=wsl)
             AMYINFO.update(out)
             end_command('amyloid-prereg')
         else:

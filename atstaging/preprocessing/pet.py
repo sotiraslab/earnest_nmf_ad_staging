@@ -16,7 +16,7 @@ import nibabel as nib
 import numpy as np
 
 from atstaging.config import get
-from atstaging.preprocessing.execute import execute, get_cli_path
+from atstaging.preprocessing.execute import execute, get_cli_path, execute_from_wsl, get_wsl_path
 from atstaging.preprocessing.conversion import ecat_to_nifti, run_dcm2niix
 from atstaging.preprocessing.reorient import reorient_image
 from atstaging.preprocessing.segmentation import compute_regional_statistics_MUSE
@@ -102,7 +102,7 @@ def _is_dynamic(pet):
 
 def prepare_registration_pet(pet, out_nifti=None,
                              out_realign=None, out_average=None,
-                             out_final=None, target_fwhm=(10, 10, 10)):
+                             out_final=None, target_fwhm=(10, 10, 10), wsl=False):
     outputs = [out_nifti, out_realign, out_average, out_final]
     if all([x is None for x in outputs]):
         raise ValueError('At least one output must be specified for PET pre-registration.')
@@ -158,7 +158,7 @@ def prepare_registration_pet(pet, out_nifti=None,
             print()
             print('>>> Running MCFLIRT for realignment of PET frames...')
             print('- - -')
-            run_mcflirt(TEMPIMAGE, TEMPIMAGE)
+            run_mcflirt(TEMPIMAGE, TEMPIMAGE, wsl=wsl)
             print('- - -')
             INFO['MCFLIRTApplied'] = True
         else:
@@ -609,12 +609,14 @@ def register_pet_image(pet, t1, brainmask, mri2mni_transform, suvr_reference_mas
 
         return INFO
 
-def run_mcflirt(inimg, outimg):
+def run_mcflirt(inimg, outimg, wsl=False):
 
-    mcflirt = get_cli_path('mcflirt')
-    command = [mcflirt,
-               '-in', inimg,
-               '-out', outimg,
-               '-report',
-               '-stages', '4']
-    execute(command, env={'FSLOUTPUTTYPE': 'NIFTI_GZ'})
+    fsl_env = {'FSLOUTPUTTYPE': 'NIFTI_GZ'}
+    env = {**os.environ, **fsl_env}
+    if wsl:
+        command = ['mcflirt', '-in', get_wsl_path(inimg), '-out', get_wsl_path(outimg), '-report', '-stages', '4']
+        execute_from_wsl(command, env=fsl_env)
+    else:
+        mcflirt = get_cli_path('mcflirt')
+        command = [mcflirt, '-in', inimg, '-out', outimg, '-report', '-stages', '4']
+        execute(command, env=env)

@@ -420,7 +420,8 @@ def at_mri_pipeline(subject, session, output_directory, t1_img,
                             out_rigid_reg=amy_rigid,
                             out_suvr=amy_suvr,
                             out_regional_suvrs=amy_regional_suvrs,
-                            target_fwhm=target_postreg_fwhm)
+                            target_fwhm=target_postreg_fwhm,
+                            wsl=wsl)
             AMYINFO.update(out)
             end_command('amyloid-registration')
         else:
@@ -489,7 +490,7 @@ def at_mri_pipeline(subject, session, output_directory, t1_img,
             tsp('Creating pre-regsitration image for tau.')
 
             begin_command('tau-prereg')
-            info = prepare_registration_pet(tau_img, out_final=tau_prereg, target_fwhm=target_prereg_fwhm)
+            info = prepare_registration_pet(tau_img, out_final=tau_prereg, target_fwhm=target_prereg_fwhm, wsl=wsl)
             TAUINFO.update(info)
             end_command('tau-prereg')
         else:
@@ -522,7 +523,8 @@ def at_mri_pipeline(subject, session, output_directory, t1_img,
                             out_rigid_reg=tau_rigid,
                             out_suvr=tau_suvr,
                             out_regional_suvrs=tau_regional_suvrs,
-                            target_fwhm=target_postreg_fwhm)
+                            target_fwhm=target_postreg_fwhm,
+                            wsl=wsl)
             TAUINFO.update(info)
             end_command('tau-registration')
         else:

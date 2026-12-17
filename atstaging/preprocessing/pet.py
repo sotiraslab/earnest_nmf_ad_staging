@@ -16,7 +16,7 @@ import nibabel as nib
 import numpy as np
 
 from atstaging.config import get
-from atstaging.preprocessing.execute import execute, get_cli_path, execute_from_wsl, get_wsl_path
+from atstaging.preprocessing.execute import execute, get_cli_path, execute_from_wsl, get_wsl_path, _get_ants_script_path
 from atstaging.preprocessing.conversion import ecat_to_nifti, run_dcm2niix
 from atstaging.preprocessing.reorient import reorient_image
 from atstaging.preprocessing.segmentation import compute_regional_statistics_MUSE
@@ -207,101 +207,6 @@ def prepare_registration_pet(pet, out_nifti=None,
         print('PET pre-registration steps completed.')
 
         return INFO
-    
-# def rigid_pet_registration(pet, t1, out_transformation=None, out_registered=None):
-
-#     if out_transformation is None and out_registered is None:
-#         raise ValueError('Either `out_transformation` or `out_registered` must be provided.')
-
-#     FLIRT = get_cli_path('flirt')
-#     CONVERT_XFM = os.path.join(FSLPATH, 'bin', 'convert_xfm')
-#     SCHEDULE3D_DOF3 = os.path.join(FSLPATH, 'etc', 'flirtsch', 'sch3Dtrans_3dof')
-
-#     with tempfile.TemporaryDirectory() as WORKINGDIR:
-
-#         # Stage 1: DOF3
-#         img_dof3 = os.path.join(WORKINGDIR, 'stage1_dof3_img.nii.gz')
-#         mat_dof3 = os.path.join(WORKINGDIR, 'stage1_dof3_xfm.mat')
-        
-#         command = [
-#             FLIRT,
-#             '-in', pet,
-#             '-ref', t1,
-#             '-out', img_dof3,
-#             '-omat', mat_dof3,
-#             '-cost', 'mutualinfo',
-#             '-searchcost', 'mutualinfo',
-#             '-schedule', SCHEDULE3D_DOF3,
-#             '-v'
-#             ]
-
-#         print()
-#         print('>>> STAGE 1: PET > MRI coregistration; DOF=3')
-#         print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
-#         print('- - -')
-#         execute(command)
-#         print('- - -')
-
-#         # Stage 2: DOF6
-#         img_dof6 = os.path.join(WORKINGDIR, 'stage2_dof6_img.nii.gz')
-#         mat_dof6 = os.path.join(WORKINGDIR, 'stage2_dof6_xfm.mat')
-        
-#         command = [
-#             FLIRT,
-#             '-in', img_dof3,
-#             '-ref', t1,
-#             '-out', img_dof6,
-#             '-omat', mat_dof6,
-#             '-cost', 'mutualinfo',
-#             '-searchcost', 'mutualinfo',
-#             '-dof', '6',
-#             '-v'
-#             ]
-
-#         print()
-#         print('>>> STAGE 2: PET > MRI coregistration; DOF=6')
-#         print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
-#         print('- - -')
-#         execute(command)
-#         print('- - -')
-
-#         # Stage 3: Combining transformation
-#         if out_transformation is None:
-#             out_transformation = os.path.join(WORKINGDIR, 'stage3_full_xfm.mat')
-
-#         command = [
-#             CONVERT_XFM,
-#             '-omat', out_transformation,
-#             '-concat', mat_dof6, mat_dof3
-#             ]
-        
-#         print()
-#         print('>>> STAGE 3: Concatenating DOF=3 and DOF=6 transformations')
-#         print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
-#         print('- - -')
-#         execute(command)
-#         print('- - -')
-
-#         # Stage 4: Apply combined transformation
-#         if out_registered is None:
-#             out_registered = os.path.join(WORKINGDIR, 'stage4_img.nii.gz')
-
-#         command = [
-#             FLIRT,
-#             '-in', pet,
-#             '-ref', t1,
-#             '-out', out_registered,
-#             '-init', out_transformation,
-#             '-applyxfm',
-#             '-v'
-#             ]
-
-#         print()
-#         print('>>> STAGE 4: Applying full transformation matrix')
-#         print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
-#         print('- - -')
-#         execute(command)
-#         print('- - -')
 
 def rigid_pet_registration_ANTs(pet, t1, out_transformation, out_registered):
 
@@ -313,10 +218,11 @@ def rigid_pet_registration_ANTs(pet, t1, out_transformation, out_registered):
 
         # variables
         PREFIX = os.path.join(WORKINGDIR, '_temp_output')
-        ANTS_REGISTRATION = get_cli_path('antsRegistrationSyN.sh')
+        BASH = get_cli_path('bash')
+        ANTS_REGISTRATION = _get_ants_script_path('antsRegistrationSyN.sh')
 
         command = [
-            ANTS_REGISTRATION,
+            BASH, ANTS_REGISTRATION,
             '-d', '3',
             '-m', pet,
             '-f', t1,
@@ -334,35 +240,59 @@ def rigid_pet_registration_ANTs(pet, t1, out_transformation, out_registered):
         shutil.move(PREFIX + "0GenericAffine.mat", out_transformation)
         shutil.move(PREFIX + "Warped.nii.gz", out_registered)
 
-def rigid_pet_registration_FSL(pet, t1, out_transformation, out_registered):
+def rigid_pet_registration_FSL(pet, t1, out_transformation, out_registered, wsl=False):
 
-    FLIRT = get_cli_path('flirt')
-    C3D_AFFINE_TOOL = get_cli_path('c3d_affine_tool')
-    
-    command = [
-        FLIRT,
-        '-in', pet,
-        '-ref', t1,
-        '-out', out_registered,
-        '-omat', out_transformation,
-        '-cost', 'mutualinfo',
-        '-searchrx', '-30', '30',
-        '-searchry', '-30', '30',
-        '-searchrz', '-30', '30',
-        '-coarsesearch', '15',
-        '-finesearch', '2',
-        '-dof', '6',
-        '-v'
+    if wsl:
+        command = [
+            'flirt',
+            '-in', get_wsl_path(pet),
+            '-ref', get_wsl_path(t1),
+            '-out', get_wsl_path(out_registered),
+            '-omat', get_wsl_path(out_transformation),
+            '-cost', 'mutualinfo',
+            '-searchrx', '-30', '30',
+            '-searchry', '-30', '30',
+            '-searchrz', '-30', '30',
+            '-coarsesearch', '15',
+            '-finesearch', '2',
+            '-dof', '6',
+            '-v'
         ]
+        print()
+        print('>>> FLIRT; PET > MRI coregistration; DOF=6')
+        print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
+        print('- - -')
+        execute_from_wsl(command)
+        print('- - -')
+    else:
+        FLIRT = get_cli_path('flirt')
+        
+        
+        command = [
+            FLIRT,
+            '-in', pet,
+            '-ref', t1,
+            '-out', out_registered,
+            '-omat', out_transformation,
+            '-cost', 'mutualinfo',
+            '-searchrx', '-30', '30',
+            '-searchry', '-30', '30',
+            '-searchrz', '-30', '30',
+            '-coarsesearch', '15',
+            '-finesearch', '2',
+            '-dof', '6',
+            '-v'
+            ]
     
-    print()
-    print('>>> FLIRT; PET > MRI coregistration; DOF=6')
-    print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
-    print('- - -')
-    execute(command)
-    print('- - -')
+        print()
+        print('>>> FLIRT; PET > MRI coregistration; DOF=6')
+        print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
+        print('- - -')
+        execute(command)
+        print('- - -')
 
     # convert FSL to ANTs format
+    C3D_AFFINE_TOOL = get_cli_path('c3d_affine_tool')
     command = [
         C3D_AFFINE_TOOL,
         '-ref', t1,
@@ -382,7 +312,7 @@ def rigid_pet_registration_FSL(pet, t1, out_transformation, out_registered):
 
 def register_pet_image(pet, t1, brainmask, mri2mni_transform, suvr_reference_mask=None, muse_segmentation=None,
                        mni_brain=None, out_registered=None, out_suvr=None, out_rigid_reg=None, out_pet2mni=None,
-                       out_petbrain=None, out_regional_suvrs=None, rigid_reg_method='fsl', target_fwhm=None):
+                       out_petbrain=None, out_regional_suvrs=None, rigid_reg_method='fsl', target_fwhm=None, wsl=False):
     
     # check if outputs being created
     outputs = [out_registered, out_rigid_reg, out_pet2mni, out_petbrain, out_suvr, out_regional_suvrs]
@@ -431,7 +361,7 @@ def register_pet_image(pet, t1, brainmask, mri2mni_transform, suvr_reference_mas
         if rigid_reg_method == 'ants':
             rigid_pet_registration_ANTs(pet=pet, t1=t1, out_transformation=pet2mri_transform, out_registered=rigidregisted)
         elif rigid_reg_method == 'fsl':
-            rigid_pet_registration_FSL(pet=pet, t1=t1, out_transformation=pet2mri_transform, out_registered=rigidregisted)
+            rigid_pet_registration_FSL(pet=pet, t1=t1, out_transformation=pet2mri_transform, out_registered=rigidregisted, wsl=wsl)
 
         # compute SUVR
         rigidregisted = OUTNAMES['rigidregistered']

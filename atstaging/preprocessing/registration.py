@@ -15,7 +15,7 @@ import warnings
 from colorama import Fore, Style
 
 from atstaging.config import get
-from atstaging.preprocessing.execute import execute, get_cli_path
+from atstaging.preprocessing.execute import execute, get_cli_path, _get_ants_script_path
 
 def _ants_registration_outputs(prefix):
     outputs = {
@@ -77,24 +77,6 @@ def _copy_outputs(prefix, out_registered=None, out_affine=None,
 
     if out_registered is not None:
         _verbose_copy(registered, out_registered)
-
-def _get_ants_script_path(name):
-
-    # First, try the normal way.  This has worked on Mac & Linux in my experience
-    script = get_cli_path(name)
-    if script is not None:
-        return script
-
-    # Second, do a more elaborate search that should work on Windows
-    script = next(
-        (Path(d) / name for d in os.environ["PATH"].split(os.pathsep)
-        if d and (Path(d) / name).is_file()),
-        None,
-    )
-    if script is None:
-        raise FileNotFoundError(f"{name} is not in any PATH folder")
-
-    return str(script)
 
 def apply_transform(moving, fixed, warp, output, verbose=True, transformtype='Linear'):
 

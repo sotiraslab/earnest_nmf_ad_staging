@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 import shutil
 import subprocess
 
@@ -52,3 +54,21 @@ def get_wsl_path(path):
         check=True
     )
     return result.stdout.strip()
+
+def _get_ants_script_path(name):
+
+    # First, try the normal way.  This has worked on Mac & Linux in my experience
+    script = get_cli_path(name)
+    if script is not None:
+        return script
+
+    # Second, do a more elaborate search that should work on Windows
+    script = next(
+        (Path(d) / name for d in os.environ["PATH"].split(os.pathsep)
+        if d and (Path(d) / name).is_file()),
+        None,
+    )
+    if script is None:
+        raise FileNotFoundError(f"{name} is not in any PATH folder")
+
+    return str(script)

@@ -21,6 +21,8 @@ OUTPUT_FOLDER = get('output_directory')
 setup_outputs_folder(OUTPUT_FOLDER)
 BASEDATE = pd.Timestamp(year=2001, month=1, day=1)
 
+PREPROC_OUTPUT_DIR = r"E:\atproc_extra_processing\preprocessed"
+
 #%% A4
 
 A4_FBP = 'E:/atproc_extra_processing/raw_downloads/A4/FBP'
@@ -172,6 +174,11 @@ unproc = potential[
 
 #%% Save
 
+# Set output directory for all scans
+os.makedirs(PREPROC_OUTPUT_DIR, exist_ok=True)
+unproc['OutputDirectory'] = PREPROC_OUTPUT_DIR
+
+# Save general tables
 odir = os.path.join(OUTPUT_FOLDER, 'extraProcessing')
 os.makedirs(odir, exist_ok=True)
 
@@ -226,3 +233,10 @@ with open(os.path.join(id_dir, 'scan_t1_ids.txt'), 'w') as f:
 # For OASIS, just look at which subjects/sessions need to be downloaded.
 oasis = unproc.loc[unproc['DataSet'].eq('OASIS'),
                    ['Subject', 'Session', 'OASISSessionTau', 'OASISSessionAmyloid', 'OASISSessionT1']].copy()
+
+# Save preproc tables
+preproc_table_dir = os.path.join(odir, 'preproc_tables')
+os.makedirs(preproc_table_dir, exist_ok=True)
+for dataset in unproc['DataSet'].unique():
+    sub = unproc[unproc['DataSet'].eq(dataset)]
+    sub.to_csv(os.path.join(preproc_table_dir, f'{dataset}.csv'), index=False)

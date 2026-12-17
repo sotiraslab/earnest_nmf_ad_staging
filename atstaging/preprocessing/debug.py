@@ -12,7 +12,7 @@ import subprocess
 from colorama import Fore, Style
 
 from atstaging.config import get
-from atstaging.preprocessing.execute import get_cli_path
+from atstaging.preprocessing.execute import get_cli_path, check_wsl_command_available
 
 def _run(command):
     return subprocess.run(
@@ -27,9 +27,13 @@ def _check_command_returns(command):
     process = _run(command)
     return process.returncode == 0, process
 
-def check_afni():
-    path = get_cli_path('afni')
-    return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
+def check_afni(wsl=False):
+    if wsl:
+        runnable = check_wsl_command_available('afni')
+        return runnable, 'Checked for WSL access with `atstaging.preprocessing.execute.check_wsl_command_available()`'
+    else:
+        path = get_cli_path('afni')
+        return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
 
 def check_ants():
     path = get_cli_path('antsRegistration')
@@ -40,21 +44,27 @@ def check_c3d():
     return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
 
 def check_conda():
-    return _check_command_returns(['which', 'conda'])
+    path = get_cli_path('conda')
+    return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
 
 def check_deepmrseg():
     env = get('deepmrseg_env')
+    conda_path = get_cli_path('conda')
     process = _run(
-        ['conda',
+        [conda_path,
          'run',
          '--name', env,
          'which',
          'deepmrseg_apply'])
     return process.returncode == 0, process
 
-def check_fsl():
-    path = get_cli_path('fsl')
-    return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
+def check_fsl(wsl=False):
+    if wsl:
+        runnable = check_wsl_command_available('fsl')
+        return runnable, 'Checked for WSL access with `atstaging.preprocessing.execute.check_wsl_command_available()`'
+    else:
+        path = get_cli_path('fsl')
+        return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
 
 def check_packages():
 
@@ -69,7 +79,7 @@ def check_packages():
     else:
         return True, None
 
-def run_dependency_check():
+def run_dependency_check(wsl=False):
 
     print()
     print(Fore.CYAN + '-' * 25 + Style.RESET_ALL)
@@ -85,12 +95,17 @@ def run_dependency_check():
         'DeepMRSeg': check_deepmrseg,
         }
 
+    USE_WSL_IF_PRESENT = ['AFNI', 'FSL']
+
     count = 0
     total = len(checks)
     at_least_one_failure = False
     print()
     for name, func in checks.items():
-        success, metadata = func()
+        if name in USE_WSL_IF_PRESENT and wsl:
+            success, metadata = func(wsl=True)
+        else:
+            success, metadata = func()
         response = (Fore.GREEN + 'success' + Style.RESET_ALL if success else
                     Fore.RED + 'failed' + Style.RESET_ALL)
         print(f'* {name}: ({response})')

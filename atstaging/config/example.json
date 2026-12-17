@@ -41,5 +41,6 @@
         "session": "Session"
     },
     "tau_preproc_keep": ["registered"],
-    "use_muse_brain": true
+    "use_muse_brain": true,
+    "wsl": false
 }

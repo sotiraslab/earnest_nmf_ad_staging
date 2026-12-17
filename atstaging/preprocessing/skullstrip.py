@@ -2,7 +2,7 @@
 import nibabel as nib
 import numpy as np
 
-from .execute import execute
+from .execute import execute, get_cli_path
 from atstaging.config import get
 
 def apply_brainmask(t1, brainmask, outpath):
@@ -27,8 +27,9 @@ def get_skullstrip_method(key):
 
 def run_hdbet(inpath, outpath):
 
+    conda_path = get_cli_path('conda')
     command = [
-        'conda',
+        conda_path,
         'run',
         '--name', get('hdbet_env'),
         '--live-stream',
@@ -51,8 +52,9 @@ def run_hdbet(inpath, outpath):
 
 def run_deepmrseg_dlicv(inpath, outpath):
 
+    conda_path = get_cli_path('conda')
     command = [
-        'conda',
+        conda_path,
         'run',
         '--name', get('deepmrseg_env'),
         '--live-stream',

@@ -6,7 +6,7 @@ import nibabel as nib
 import numpy as np
 import pandas as pd
 
-from .execute import execute
+from .execute import execute, get_cli_path
 from atstaging.config import get
 
 def compute_regional_statistics_MUSE(img, segmentaion):
@@ -126,8 +126,9 @@ def load_muse_roi_table_cleaned(fix_LR=True):
     
 def run_deepmrseg_muse(inpath, outpath):
 
+    conda_path = get_cli_path('conda')
     command = [
-        'conda',
+        conda_path,
         'run',
         '--name', get('deepmrseg_env'),
         '--live-stream',

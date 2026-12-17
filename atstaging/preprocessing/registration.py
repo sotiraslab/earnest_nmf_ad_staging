@@ -7,7 +7,9 @@ Created on Fri Sep  6 15:48:46 2024
 """
 
 import os
+from pathlib import Path
 import shutil
+import subprocess
 import warnings
 
 from colorama import Fore, Style
@@ -75,6 +77,24 @@ def _copy_outputs(prefix, out_registered=None, out_affine=None,
 
     if out_registered is not None:
         _verbose_copy(registered, out_registered)
+
+def _get_ants_script_path(name):
+
+    # First, try the normal way.  This has worked on Mac & Linux in my experience
+    script = get_cli_path(name)
+    if script is not None:
+        return script
+
+    # Second, do a more elaborate search that should work on Windows
+    script = next(
+        (Path(d) / name for d in os.environ["PATH"].split(os.pathsep)
+        if d and (Path(d) / name).is_file()),
+        None,
+    )
+    if script is None:
+        raise FileNotFoundError(f"{name} is not in any PATH folder")
+
+    return str(script)
 
 def apply_transform(moving, fixed, warp, output, verbose=True, transformtype='Linear'):
 
@@ -150,9 +170,10 @@ def registration_mni_pipeline(brain, mni_brain=None, quick=True, transformation=
     # REGISTRATION
 
     basecommand = 'antsRegistrationSyNQuick.sh' if quick else 'antsRegistrationSyN.sh'
-    fullcommand = get_cli_path(basecommand)
+    bash = get_cli_path('bash')
+    fullcommand = _get_ants_script_path(basecommand)
     command = [
-        fullcommand,
+        bash, fullcommand,
         '-d', '3',
         '-m', brain,
         '-f', REFERENCE,
@@ -171,7 +192,11 @@ def registration_mni_pipeline(brain, mni_brain=None, quick=True, transformation=
     print('>>> Initiating registration with following command:')
     print('    ' + Fore.YELLOW + ' '.join(command) + Style.RESET_ALL)
     print('- - -')
-    execute(command)
+    try:
+        execute(command)
+    except subprocess.CalledProcessError as e:
+        print(f"ANTs returned exit code {e.returncode}")
+    print("Python is still running")
     print('- - -')
 
     print()

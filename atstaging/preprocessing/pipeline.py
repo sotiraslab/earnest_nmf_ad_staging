@@ -162,13 +162,16 @@ def at_mri_pipeline(subject, session, output_directory, t1_img,
     with open(pathsjson, 'w') as f:
         json.dump(PATHS, f, indent=4)
 
+    # Check whether WSL is used
+    wsl = get('wsl')
+
     # # # # # # # #
     # CHECK DEPENDENCIES
     # # # # # # # #
 
     # this was moved to right before processing
     # because failed dependency checks halted processing prior to logging of record in the path table
-    run_dependency_check()
+    run_dependency_check(wsl=wsl)
 
     # # # # # # # #
     # T1

@@ -53,7 +53,7 @@ a4_features = a4.create_feature_table(
 SELECTED_AMYLOID_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/adni_selected_amyloid_search.csv')
 SELECTED_TAU_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/adni_selected_tau_search.csv')
 SELECTED_T1_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/adni_selected_t1_search.csv')
-DOWNLAD_FOLDER = os.path.expanduser('~/Desktop/atstaging/searches/')
+DOWNLAD_FOLDER = os.path.expanduser('E:/atproc_extra_processing/raw_downloads/ADNI')
 TABULAR_FOLDER = os.path.expanduser('~/Desktop/studydata/adni/')
 USE_CACHED = False
 CACHEDIR = os.path.join(OUTPUT_FOLDER, 'downloadLists')
@@ -88,13 +88,10 @@ gs1_features = gs1.create_feature_table(gs1_proctable, tabular_folder=TABULAR_FO
 
 #%% GS2
 
-# TODO: Currently using the CHPC copy of the GS2 NIFTI CSV
-# Will need to change this to fit CUBIC organization
-
 # INPUTS (see docstring above)
 PET_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/gs2_allpet_search.csv')
 MRI_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/gs2_allmri_search.csv')
-GS2_NIFTI_CSV = os.path.join(OUTPUT_FOLDER, 'downloadLists', 'gs2_nifti_images.csv')
+GS2_NIFTI_CSV = os.path.join(OUTPUT_FOLDER, 'downloadLists', 'gs2_nifti_images_EXTRAPROC.csv')
 TABULAR_FOLDER = os.path.expanduser('~/Desktop/studydata/gs2/CSV')
 CACHEDIR = os.path.join(OUTPUT_FOLDER, 'downloadLists')
 
@@ -138,8 +135,8 @@ oasis_features.insert(0, 'DataSet', 'OASIS')
 #%% SCAN
 
 PET_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/scan_original_pet.csv')
-MRI_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/scan_mri.csv')
-DOWNLAD_FOLDER = os.path.expanduser('~/Desktop/atstaging/searches/')
+MRI_SEARCH = os.path.expanduser('~/Desktop/atstaging/searches/scan_mri_manualEdit.csv')
+DOWNLAD_FOLDER = os.path.expanduser('E:/atproc_extra_processing/raw_downloads/SCAN')
 NACC_DATASET = os.path.expanduser('~/Desktop/studydata/scan/investigator_nacc74_atsubset.csv')
 USE_CACHED = False
 CACHEDIR = os.path.join(OUTPUT_FOLDER, 'downloadLists')

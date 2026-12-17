@@ -47,6 +47,10 @@ def check_conda():
     path = get_cli_path('conda')
     return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
 
+def check_dcm2niix():
+    path = get_cli_path('dcm2niix')
+    return path is not None, 'Checked for path with `atstaging.preprocessing.execute.get_cli_path()`'
+
 def check_deepmrseg():
     env = get('deepmrseg_env')
     conda_path = get_cli_path('conda')
@@ -93,6 +97,7 @@ def run_dependency_check(wsl=False):
         'FSL': check_fsl,
         'C3D': check_c3d,
         'DeepMRSeg': check_deepmrseg,
+        'dcm2niix': check_dcm2niix
         }
 
     USE_WSL_IF_PRESENT = ['AFNI', 'FSL']

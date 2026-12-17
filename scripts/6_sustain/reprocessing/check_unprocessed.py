@@ -13,7 +13,7 @@ import pandas as pd
 from atstaging.dataorg import a4, adni, gs1, gs2, oasis, scan
 from atstaging.config import get, set_config
 from atstaging.outputs import setup_outputs_folder, load_master
-from atstaging.dataorg.utils import load_loni_downloads_with_caching
+from atstaging.dataorg.utils import load_loni_downloads_with_caching, report_download_coverage
 
 # SETUP
 set_config('main')
@@ -157,7 +157,7 @@ scan_features = scan.create_feature_table_nacc74(scan_proctable, nacc_uds=nacc_u
 
 
 #%% FINAL: Compare to already process
-potential = pd.concat([adni_features, gs1_features, gs2_features, oasis_features, scan_features], axis=0)
+potential = pd.concat([a4_features, adni_features, gs1_features, gs2_features, oasis_features, scan_features], axis=0)
 potential['Subject'] = potential['Subject'].str.replace('_', '')
 potential['Session'] = pd.to_datetime(potential['TauAmyloidMeanDate']).dt.strftime('%Y%m%d')
 potential['SubjectSession'] = potential['Subject'] + '-' + potential['Session']
@@ -172,3 +172,60 @@ unproc = potential[
     potential['TracerTau'].eq('FTP') &
     potential['TracerAmyloid'].eq('FBP')
     ]
+
+#%% Save
+
+odir = os.path.join(OUTPUT_FOLDER, 'extraProcessing')
+os.makedirs(odir, exist_ok=True)
+
+potential.to_csv(os.path.join(odir, 'potential_extra_proc_cases.csv'), index=False)
+unproc.to_csv(os.path.join(odir, 'selected_extra_proc_cases.csv'), index=False)
+
+report_download_coverage(unproc)
+
+# Save IDs for LONI searches
+id_dir = os.path.join(odir, 'loni_search_ids')
+os.makedirs(id_dir, exist_ok=True)
+
+# ADNI
+adni_amy_ids = unproc.loc[unproc['DataSet'].eq('ADNI'), 'ImageIDAmyloid']
+with open(os.path.join(id_dir, 'adni_amy_ids.txt'), 'w') as f:
+    f.write(','.join(adni_amy_ids))
+
+adni_tau_ids = unproc.loc[unproc['DataSet'].eq('ADNI'), 'ImageIDTau']
+with open(os.path.join(id_dir, 'adni_tau_ids.txt'), 'w') as f:
+    f.write(','.join(adni_tau_ids))
+    
+adni_t1_ids = unproc.loc[unproc['DataSet'].eq('ADNI'), 'ImageIDT1']
+with open(os.path.join(id_dir, 'adni_t1_ids.txt'), 'w') as f:
+    f.write(','.join(adni_t1_ids))
+    
+# GS2
+gs2_amy_ids = unproc.loc[unproc['DataSet'].eq('GS2'), 'ImageIDAmyloid']
+with open(os.path.join(id_dir, 'gs2_amy_ids.txt'), 'w') as f:
+    f.write(','.join(gs2_amy_ids))
+
+gs2_tau_ids = unproc.loc[unproc['DataSet'].eq('GS2'), 'ImageIDTau']
+with open(os.path.join(id_dir, 'gs2_tau_ids.txt'), 'w') as f:
+    f.write(','.join(gs2_tau_ids))
+    
+gs2_t1_ids = unproc.loc[unproc['DataSet'].eq('GS2'), 'ImageIDT1']
+with open(os.path.join(id_dir, 'gs2_t1_ids.txt'), 'w') as f:
+    f.write(','.join(gs2_t1_ids))
+
+# SCAN
+scan_amy_ids = unproc.loc[unproc['DataSet'].eq('SCAN'), 'ImageIDAmyloid']
+with open(os.path.join(id_dir, 'scan_amy_ids.txt'), 'w') as f:
+    f.write(','.join(scan_amy_ids))
+
+scan_tau_ids = unproc.loc[unproc['DataSet'].eq('SCAN'), 'ImageIDTau']
+with open(os.path.join(id_dir, 'scan_tau_ids.txt'), 'w') as f:
+    f.write(','.join(scan_tau_ids))
+    
+scan_t1_ids = unproc.loc[unproc['DataSet'].eq('SCAN'), 'ImageIDT1']
+with open(os.path.join(id_dir, 'scan_t1_ids.txt'), 'w') as f:
+    f.write(','.join(scan_t1_ids))
+
+# For OASIS, just look at which subjects/sessions need to be downloaded.
+oasis = unproc.loc[unproc['DataSet'].eq('OASIS'),
+                   ['Subject', 'Session', 'OASISSessionTau', 'OASISSessionAmyloid', 'OASISSessionT1']].copy()

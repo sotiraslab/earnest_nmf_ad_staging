@@ -33,7 +33,13 @@ w_values = [1.5, 1.6, 1.7, 1.8, 1.9,
             3.0, 3.1, 3.2, 3.3, 3.4,
             3.5]
 
+run_cv_values = [2.0, 3.0]
+run_cv_max_subtypes = 5
+non_cv_max_subtypes = 3
+
 for w in w_values:
+    
+    do_cv = w in run_cv_values
     
     print()
     print()
@@ -49,7 +55,7 @@ for w in w_values:
     
     # other parameters
     N_startpoints = 25
-    N_S_max = 3
+    N_S_max = run_cv_max_subtypes if do_cv else non_cv_max_subtypes
     N_iterations_MCMC = int(1e5)
     
     # i/o
@@ -90,4 +96,6 @@ for w in w_values:
     
     # RUN
     manager.run_main(slurm=False)
-    # manager.run_cv(test_indices)
+    
+    if do_cv:
+        manager.run_cv(test_indices=test_indices, slurm=False)

@@ -311,7 +311,7 @@ class SustainManager:
                      
     def plot_cvic(self, CVIC):
 
-        x = np.arange(self.sustain.N_S_max, dtype=int)
+        x = np.arange(len(CVIC), dtype=int)
         plt.plot(x, CVIC)
         plt.xticks(x, x+1)
         plt.ylabel('CVIC')
@@ -410,7 +410,7 @@ class SustainManager:
 
         return result
 
-    def run_cv(self, test_indices, dry=False):
+    def run_cv(self, test_indices, dry=False, slurm=True):
 
         # ensure setup
         self.setup()
@@ -419,8 +419,12 @@ class SustainManager:
         self.create_run_cv_scripts(test_indices=test_indices)
 
         # Submit
-        account = get('slurm', 'account')
-        partition = get('slurm', 'partition')
+        if slurm:
+            account = get('slurm', 'account')
+            partition = get('slurm', 'partition')
+        else:
+            account = None
+            partition = None
 
         cv_folds = len(test_indices)
         bname = os.path.basename(os.path.normpath(self.sustain_output_folder))
@@ -428,13 +432,16 @@ class SustainManager:
         for i in range(cv_folds):
             script = os.path.join(self.path_scripts_subfolder, 'cv', f'cv{cv_folds}', f'run_fold_{i}.sh')
             logpath = os.path.join(self.path_log_subfolder, f'cv_{cv_folds}_fold_{i}.log')
-            command = [
-                'sbatch','-n', '1', '-N', '1', '-J', f'{bname}_cv{i}', '-t', '24:00:00', '--mem=4G',
-                '--account', account, '--partition', partition, '-o', logpath, script
-            ]
+            if slurm:
+                command = [
+                    'sbatch','-n', '1', '-N', '1', '-J', f'{bname}_cv{i}', '-t', '24:00:00', '--mem=4G',
+                    '--account', account, '--partition', partition, '-o', logpath, script
+                ]
+            else:
+                command = ['bash', script]
 
             print()
-            print('SLURM Command:')
+            print('Command:')
             print(' '.join(command))
     
             if not dry:

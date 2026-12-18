@@ -2,6 +2,8 @@
 import datetime as dt
 import glob
 import os
+from pathlib import Path
+import warnings
 
 import nibabel as nib
 import numpy as np
@@ -22,22 +24,44 @@ from atstaging.dataorg.utils import (
     report_feature_distribution
     )
 
-def _get_bids_json(oasis_image):
-    nifti_dir = os.path.dirname(oasis_image)
-    acq_dir = os.path.dirname(nifti_dir)
-    bids_dir = os.path.join(acq_dir, 'BIDS')
-    jsonfile = os.path.basename(oasis_image).removesuffix('.nii.gz') + '.json'
-    fullpath = os.path.join(bids_dir, jsonfile)
-    return fullpath
+def _get_bids_json(oasis_image, original_implementation=True, search_dir=None):
+    if original_implementation:
+        nifti_dir = os.path.dirname(oasis_image)
+        acq_dir = os.path.dirname(nifti_dir)
+        bids_dir = os.path.join(acq_dir, 'BIDS')
+        jsonfile = os.path.basename(oasis_image).removesuffix('.nii.gz') + '.json'
+        fullpath = os.path.join(bids_dir, jsonfile)
+        return fullpath
+    else:
+        jsonname = os.path.basename(oasis_image).removesuffix('.nii.gz') + '.json'
+        search = list(Path(search_dir).rglob(jsonname))
+        if not search:
+            warnings.warn(RuntimeWarning(f'Unable to find BIDS JSON for {oasis_image}.'))
+            return ''
+        elif len(search) > 1:
+            raise RuntimeError(f'Found more than one BIDS JSON for {oasis_image}: {search}')
+        else:
+            return str(os.path.abspath(search[0]))
 
-def _get_bids_tsv(oasis_image):
-    nifti_dir = os.path.dirname(oasis_image)
-    acq_dir = os.path.dirname(nifti_dir)
-    bids_dir = os.path.join(acq_dir, 'BIDS')
-    jsonfile = os.path.basename(oasis_image).removesuffix('.nii.gz') + '.tsv'
-    fullpath = os.path.join(bids_dir, jsonfile)
-    return fullpath
-
+def _get_bids_tsv(oasis_image, original_implementation=True, search_dir=None):
+    if original_implementation:
+        nifti_dir = os.path.dirname(oasis_image)
+        acq_dir = os.path.dirname(nifti_dir)
+        bids_dir = os.path.join(acq_dir, 'BIDS')
+        jsonfile = os.path.basename(oasis_image).removesuffix('.nii.gz') + '.tsv'
+        fullpath = os.path.join(bids_dir, jsonfile)
+        return fullpath
+    else:
+        tsvname = os.path.basename(oasis_image).removesuffix('.nii.gz') + '.tsv'
+        search = list(Path(search_dir).rglob(tsvname))
+        if not search:
+            warnings.warn(RuntimeWarning(f'Unable to find TSV for {oasis_image}.'))
+            return ''
+        elif len(search) > 1:
+            raise RuntimeError(f'Found more than one TSV for {oasis_image}: {search}')
+        else:
+            return str(os.path.abspath(search[0]))
+        
 def _check_for_only_active_window_av45(frames):
     if len(frames) != 4:
         return False
@@ -211,7 +235,7 @@ def get_window_indices(frames, tracer, imgpath='<PathNotProvided>', tolerance=20
     ends = list(frameends.loc[indices])
     return indices, starts, ends
 
-def oasis3_image_list(oasis3_directory, cache_dir, use_cache=True, cache_tag='oasis', omit_caching=False):
+def oasis3_image_list(oasis3_directory, cache_dir, use_cache=True, cache_tag='oasis', omit_caching=False, general_glob_pattern=False):
     
     cache_path = os.path.join(cache_dir, f'{cache_tag}_downloadcache.csv')
     if os.path.isfile(cache_path) and use_cache:
@@ -241,8 +265,9 @@ def oasis3_image_list(oasis3_directory, cache_dir, use_cache=True, cache_tag='oa
             kind = 'mri'
         else:
             continue
-
-        img_files = glob.glob('SCANS/*/NIFTI/*.nii.gz', root_dir=subses_dir)
+        
+        pattern = '**/*/*.nii.gz' if general_glob_pattern else 'SCANS/*/NIFTI/*.nii.gz'
+        img_files = glob.glob(pattern, root_dir=subses_dir, recursive=general_glob_pattern)
         for file in img_files:
             fullfile = os.path.join(subses_dir, file)
 
@@ -251,10 +276,10 @@ def oasis3_image_list(oasis3_directory, cache_dir, use_cache=True, cache_tag='oa
 
             data = {
                 'path': fullfile,
-                'json': _get_bids_json(fullfile)
+                'json': _get_bids_json(fullfile, original_implementation=False, search_dir=subses_dir)
             }
             if kind in ['amyloid', 'tau']:
-                data['tsv'] = _get_bids_tsv(fullfile)
+                data['tsv'] = _get_bids_tsv(fullfile, original_implementation=False, search_dir=subses_dir)
 
             data.update(get_bids_entities(fullfile))
             images.append(data)

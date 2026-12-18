@@ -112,9 +112,6 @@ gs2_features = gs2.create_feature_table(gs2_proctable, tabular_folder=TABULAR_FO
 
 #%% OASIS
 
-# TODO: Currently using the CHPC copy of the OASIS conversion CSVs
-# Will need to change this to fit CUBIC organization
-
 AMY_CONVERSION_CSV = os.path.expanduser('~/Desktop/atstaging/downloadLists/oasis3_amyloid_conversion.csv')
 TAU_CONVERSION_CSV = os.path.expanduser('~/Desktop/atstaging/downloadLists/oasis3_tau_conversion.csv')
 MRI_CONVERSION_CSV = os.path.expanduser('~/Desktop/atstaging/downloadLists/oasis3_mri_conversion.csv')

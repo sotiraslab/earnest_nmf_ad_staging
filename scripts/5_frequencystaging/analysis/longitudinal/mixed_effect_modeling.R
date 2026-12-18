@@ -1,6 +1,5 @@
 # imports
 library(dplyr)
-library(emmeans)
 library(gtools)
 library(ggplot2)
 library(lme4)

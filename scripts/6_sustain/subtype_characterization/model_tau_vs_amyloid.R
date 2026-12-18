@@ -27,7 +27,7 @@ validation <- master %>%
 pipeline <- function(split) {
   
   data <- if (split == 'training') training else validation
-  odir <- file.path(ROOT.OUTPUT, 'plots', 'sustain', 'tau_v_amyloid', 'training')
+  odir <- file.path(ROOT.OUTPUT, 'plots', 'sustain', 'tau_v_amyloid', split)
   dir.create(odir, showWarnings = F)
     
   plots <- vector(mode = 'list', length = length(ptcs))
@@ -47,7 +47,7 @@ pipeline <- function(split) {
     # plot
     ptc <- ptcs[i]
     title <- ptc %>% str_replace('WScore', '') %>% str_replace('PTC', 'PTC-')
-    p <- ggplot(data=data, aes(x = SummarySUVRAmyloid, y = !!sym(ptc), color = Subtype)) +
+    plot <- ggplot(data=data, aes(x = SummarySUVRAmyloid, y = !!sym(ptc), color = Subtype)) +
       geom_smooth(method = 'lm') +
       coord_cartesian(ylim = c(0, 20)) +
       theme_bw() +
@@ -57,17 +57,17 @@ pipeline <- function(split) {
       ggtitle(title) +
       ylab('Regional tau (W-score)') +
       xlab('Global amyloid (SUVR)')
-    plots[[i]] <- p
+    plots[[i]] <- plot
     
     # save plot
     savename <- sprintf('%s.svg', ptc)
     ggsave(file.path(odir, savename), width = 45, height = 51, units='mm')
     
     # model
-    fml <- as.formula(paste(ptc, '~', 'SummarySUVRAmyloid', '*', 'Subtype'))
+    fml <- as.formula(paste(ptc, '~', 'SummarySUVRAmyloid', '*', 'Subtype', '+', 'TrainingMLStage', '+', 'Age', '+', 'SexMale', '+', 'Education'))
     m <- lm(fml, data=data)
     m.summary <- summary(m)
-    em <- emmeans(m, 'Subtype')
+    em <- emtrends(m, 'Subtype', var = 'SummarySUVRAmyloid')
     em.summary <- summary(pairs(em, adjust='fdr', reverse=T))
     
     # pull out info to save
@@ -98,7 +98,7 @@ pipeline <- function(split) {
       t.adjust = ifelse(p.adjust < 0.05, t.ratio, NA),
       across(where(is.numeric), round, 3),
       p.value = ifelse(p.value == 0, '<0.001', p.value),
-      p.adjust = ifelse(p.adjust == 0, '<0.001', p.value)
+      p.adjust = ifelse(p.adjust == 0, '<0.001', p.adjust)
       )
   
   # save tcomparisons
@@ -123,7 +123,7 @@ pipeline <- function(split) {
   
   # Collect results
   result <- list(
-    plot = p,
+    plot = plot,
     tcompare = tcompare,
     mfit = mfit
   )

@@ -1,7 +1,10 @@
 
 import argparse
+import os
 import sys
 import time
+import traceback
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -128,6 +131,9 @@ def run_at_preproc_table(table, slurm=True, force=False, number=None, config=Non
     if number is None:
         number = np.inf
 
+    # before the loop
+    failures = []
+
     for i, row in enumerate(df.to_dict(orient="records")):
 
         if i >= number:
@@ -159,31 +165,53 @@ def run_at_preproc_table(table, slurm=True, force=False, number=None, config=Non
         print(f'  * output_directory={output_directory}')
         print(f'  * config={config}')
 
-        if slurm:
-            at_mri_pipeline_SLURM(
-                subject=str(subject),
-                session=str(session),
-                output_directory=output_directory,
-                t1_img=t1_img,
-                amyloid_img=amyloid_img,
-                amyloid_tracer=amyloid_tracer,
-                tau_img=tau_img,
-                tau_tracer=tau_tracer,
-                config=config
+        try: 
+            if slurm:
+                at_mri_pipeline_SLURM(
+                    subject=str(subject),
+                    session=str(session),
+                    output_directory=output_directory,
+                    t1_img=t1_img,
+                    amyloid_img=amyloid_img,
+                    amyloid_tracer=amyloid_tracer,
+                    tau_img=tau_img,
+                    tau_tracer=tau_tracer,
+                    config=config
+                    )
+            else:
+                at_mri_pipeline(
+                    subject=str(subject),
+                    session=str(session),
+                    output_directory=output_directory,
+                    t1_img=t1_img,
+                    amyloid_img=amyloid_img,
+                    amyloid_tracer=amyloid_tracer,
+                    tau_img=tau_img,
+                    tau_tracer=tau_tracer,
+                    config=config
                 )
-        else:
-            at_mri_pipeline(
-                subject=str(subject),
-                session=str(session),
-                output_directory=output_directory,
-                t1_img=t1_img,
-                amyloid_img=amyloid_img,
-                amyloid_tracer=amyloid_tracer,
-                tau_img=tau_img,
-                tau_tracer=tau_tracer,
-                config=config
-            )
+        except Exception as e:
+            tb = traceback.format_exc()
+            print(f"!!! FAILED: subject={subject} session={session}: {type(e).__name__}: {e}")
+            print(tb)
+            failures.append({
+                "Subject": subject,
+                "Session": session,
+                "OutputDirectory": output_directory,
+                "Error": f"{type(e).__name__}: {e}",
+                "Traceback": tb,
+                "Time": datetime.now().isoformat(),
+            })
         time.sleep(0.5)
+
+    # after the loop
+    if failures:
+        odir = get('output_directory')
+        logdir = os.path.join(odir, 'failedProcessingLogs')
+        os.makedirs(logdir, exist_ok=True)
+        fail_path = os.path.join(logdir, f"failed_subjects_{datetime.now():%Y%m%d_%H%M%S}.csv")
+        pd.DataFrame(failures).to_csv(fail_path, index=False)
+        print(f"\n{len(failures)} job(s) failed. Details written to {fail_path}")
 
 def main():
     args = parse()

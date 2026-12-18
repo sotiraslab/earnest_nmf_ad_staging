@@ -5,7 +5,7 @@ library(colormap)
 library(DescTools)
 library(dplyr)
 library(ggplot2)
-library(rstatix)
+library(ggsignif)
 library(stringr)
 library(this.path)
 library(tibble)
@@ -120,9 +120,42 @@ validation <- master %>%
 # === Compare stages across subtypes with Kruskal-Wallis ====
 
 kw <- kruskal.test(Stage ~ Subtype, data = training)
+dunn <- DunnTest(training$Stage, g=training$Subtype)
+
+p.annotation <- function(p, text=T, stars=T) {
+  stars.labels <- c('***', "**", "*", "")
+  text.labels <- c('<0.001', "<0.01", "<0.05", "n.s.")
+  
+  labels <- rep('', 4)
+  if (text) {
+    labels <-str_c(labels, text.labels)
+  }
+  if (stars) {
+    labels <- str_c(labels, stars.labels)
+  }
+  
+  
+  annot <- cut(p,
+               breaks = c(0, 0.001, 0.01, 0.05, Inf),
+               labels = labels,
+               include.lowest = T)
+  annot <- as.character(annot)
+  return (annot)
+}
 
 ggplot(training, aes(x = Subtype, y = Stage, fill = Subtype)) + 
   geom_boxplot() +
-  theme_bw()
+  theme_bw() +
+  geom_signif(
+    # Only draw bars between these specific pairs
+    comparisons = list(
+      c("S1", "S2"),
+      c("S1", "S3"),
+      c("S2", "S3")
+    ),
+    annotations = p.annotation(dunn[[1]][, 'pval'], text = F),
+    map_signif_level = TRUE, # Shows asterisks instead of raw p-values
+    step_increase = 0.08     # Prevents brackets from overlapping
+  )
 
 

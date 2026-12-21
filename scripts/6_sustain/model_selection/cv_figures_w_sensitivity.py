@@ -51,7 +51,7 @@ def minmax_norm(a):
     return (a - a.min()) / (a.max() - a.min())
 
 # Plot
-# set_font_properties(6)
+set_font_properties(6)
 plt.figure(dpi=300)
 _ = training.plot_cvic(train_cvic[:5])
 _ = wlo.plot_cvic(wlo_cvic)

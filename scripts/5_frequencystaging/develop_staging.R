@@ -165,7 +165,7 @@ bootstrap.staging.routine <- function(df, plotpath=NULL) {
   }
   
   # automatically infer stages
-  # this shoudl be double checked against the graph/differences
+  # this should be double checked against the graph/differences
   # but works with many cases I have seen
   first.rows <- observed.diffs %>% group_by(A) %>% filter(row_number()==1) %>% ungroup()
   regions.differ <- first.rows$p.corrected < 0.05

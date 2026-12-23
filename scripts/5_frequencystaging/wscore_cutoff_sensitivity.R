@@ -159,8 +159,7 @@ bootstrap.staging <- function(binary.df, N=5000, seed=NULL) {
   # return stuff
   output <- list(
     data = observed.diffs,
-    stages = stages,
-    plot.data = plot.data
+    stages = stages
   )
   
   return(output)

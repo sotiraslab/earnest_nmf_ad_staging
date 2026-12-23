@@ -18,6 +18,8 @@ library(tidyr)
 PATH.MASTER <- '~/Desktop/atstaging/filesForR/master_with_nps.csv'
 PATH.SCRIPT.STAGING <- '../rsource/assign_stages.R'
 PATH.SCRIPT.BOOTSTRAP <- '../rsource/bootstrap_staging.R'
+ROOT.OUTPUT <- '~/Desktop/atstaging'
+
 source(PATH.SCRIPT.STAGING)
 source(PATH.SCRIPT.BOOTSTRAP)
 
@@ -73,18 +75,53 @@ ggplot(pdata, aes(x = Observed, y = Region, xmin = CILow, xmax = CIHigh)) +
 
 # run bootstrap of bootstrap ======
 
-outer.N <- 10
+outer.N <- 500
 bs.of.bs <- matrix(NA, nrow = outer.N, ncol = length(training.order))
 
+# cache results
+cache.file <- file.path(
+  ROOT.OUTPUT,
+  'bootstrap_of_bootstrap_staging',
+  'training_bootstrap_of_bootstrap.rds'
+  )
+
+cached.matrix <- NULL
+cached.index <- NULL
+if (file.exists(cache.file)) {
+  cached.matrix <- readRDS(cache.file)
+  n.fillable <- min(nrow(cached.matrix), nrow(bs.of.bs))
+  bs.of.bs[1:n.fillable, ] <- cached.matrix[1:n.fillable, ]
+  cached.index <- 1:n.fillable
+}
+
+run.seeds <- 1:outer.N
+run.seeds <- run.seeds[! run.seeds %in% cached.index]
+
+# run!
 binary.df <- as.data.frame(ifelse(wscores >= 2.5, 1, 0))
 
-set.seed(42)
-for (n in 1:outer.N) {
-  print(n)
+for (n in run.seeds) {
+  print(sprintf("[ Running for seed %s ]", n))
+  set.seed(n)
   idx <- sample(1:nrow(binary.df), size = nrow(binary.df), replace = T)
   boot <- binary.df[idx, ]
   res <- bootstrap.staging(boot, N = 5000)
   bs.of.bs[n, ] <- res$stages
+}
+
+# cache, only if new seeds ran
+if (length(run.seeds) > 0) {
+  saveRDS(bs.of.bs, file = cache.file)
+  
+  # also save as inspectable CSV
+  csv.data <- as.data.frame(bs.of.bs)
+  colnames(csv.data) <- training.order
+  opath <- file.path(
+    ROOT.OUTPUT,
+    'bootstrap_of_bootstrap_staging',
+    'training_bootstrap_of_bootstrap.csv'
+  )
+  write.csv(csv.data, opath, row.names = F)
 }
 
 # inspect unique staging sequences ======
@@ -92,7 +129,7 @@ for (n in 1:outer.N) {
 sequences <- as.data.frame(bs.of.bs) %>%
   unite('seq', everything(), sep = "")
 
-table(sequences$seq)
+sort(table(sequences$seq), decreasing = T)
   
 # create an adjacency matrix of regions =====
 
@@ -115,12 +152,13 @@ pdata <- adj %>%
   rownames_to_column('Region A') %>%
   pivot_longer(-`Region A`, names_to = 'Region B', values_to = 'Count') %>%
   mutate(`Region A` = factor(`Region A`, levels = training.order %>% rev()),
-         `Region B` = factor(`Region B`, levels = training.order))
+         `Region B` = factor(`Region B`, levels = training.order),
+         Frequency = Count / outer.N)
 
-ggplot(pdata, aes(x = `Region B`, y = `Region A`, fill = Count)) + 
+ggplot(pdata, aes(x = `Region B`, y = `Region A`, fill = Frequency)) + 
   geom_tile(color='black') +
   coord_equal() +
-  scale_fill_colormap('viridis') +
+  scale_fill_colormap() +
   theme_bw() +
   scale_x_discrete(expand = expansion(0, 0)) +
   scale_y_discrete(expand = expansion(0, 0)) +
@@ -148,7 +186,7 @@ best_k <- fit[which.max(fit[, "silhouette"]), "k"]
 cl <- cutree(hc, best_k)
 
 # Co-assignment ignores order, so restore it using mean bootstrap stage
-mean_stage <- colMeans(output)
+mean_stage <- colMeans(bs.of.bs)
 stage <- setNames(rank(tapply(mean_stage, cl, mean))[as.character(cl)], names(cl))
 stage
 

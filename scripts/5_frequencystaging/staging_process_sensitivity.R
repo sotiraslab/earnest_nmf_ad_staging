@@ -198,3 +198,55 @@ pdata <- fit %>%
 ggplot(pdata, aes(x = k, y = silhouette)) +
   geom_line() +
   theme_bw()
+
+# TOST (non-bootstrapped) ======
+
+training.freq <- training.positivity / nrow(training)
+n.training <- nrow(training)
+
+thr <- 0.0524
+
+comparisons <- t(combn(training.order, 2))
+colnames(comparisons) <- c('A', 'B')
+n.compare <- nrow(comparisons)
+
+compare.df <- as.data.frame(comparisons)
+compare.df$p <- NA
+
+for (i in 1:nrow(compare.df)) {
+  a <- compare.df[i, 'A']
+  b <- compare.df[i, 'B']
+  tost <- twoprop_test(
+    p1 = training.freq[a],
+    p2 = training.freq[b],
+    n1 = n.training,
+    n2 = n.training,
+    null = c(-thr, thr),
+    alternative = 'equivalence',
+    effect_size = 'difference'
+  )
+  compare.df[i, 'p'] <- tost$p.value 
+}
+
+first.rows <- compare.df %>% group_by(A) %>% filter(row_number()==1) %>% ungroup()
+regions.differ <- first.rows$p > 0.05
+
+stages <- rep(1, nrow(first.rows) + 1)
+stages[2:length(stages)] <- stages[2:length(stages)] + cumsum(regions.differ)
+names(stages) <- training.order
+stages
+
+# try to pick a equivalence threshold based on Collij =====
+
+collij.a <- c(69, 66, 55)
+collij.b <- c(43, 42, 40, 36)
+collij.c <- c(31, 31, 30, 28, 25, 23, 21, 20, 20, 19, 18, 18)
+collij.d <- c(16, 15, 14, 13, 12, 12, 10, 7)
+
+a.dist <- as.numeric(dist(collij.a))
+b.dist <- as.numeric(dist(collij.b))
+c.dist <- as.numeric(dist(collij.c))
+d.dist <- as.numeric(dist(collij.d))
+
+mean.collij.instage.dist <- mean(c(a.dist, b.dist, c.dist, d.dist))
+mean.collij.instage.dist # avg % frequency difference between regions of same stage

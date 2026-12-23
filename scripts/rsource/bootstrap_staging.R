@@ -19,8 +19,6 @@ bootstrap.staging <- function(binary.df, N=5000, seed=NULL, plot=FALSE) {
   colnames(comparisons) <- c('A', 'B')
   n.compare <- nrow(comparisons)
   
-  
-  
   observed.diffs <- as.data.frame(comparisons)
   observed.diffs$Diff <- NA
   for (i in 1:nrow(observed.diffs)) {

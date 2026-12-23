@@ -250,3 +250,28 @@ d.dist <- as.numeric(dist(collij.d))
 
 mean.collij.instage.dist <- mean(c(a.dist, b.dist, c.dist, d.dist))
 mean.collij.instage.dist # avg % frequency difference between regions of same stage
+
+# test code for a bootstrapped TOST ======
+
+set.seed(123)
+
+# Example: Difference in two proportions
+x1 <- binary.df$PACFrontal
+x2 <- binary.df$PACParietal
+
+B <- 5000
+boot_diffs <- replicate(B, {
+  s1 <- sample(x1, length(x1), replace = TRUE)
+  s2 <- sample(x2, length(x2), replace = TRUE)
+  mean(s1) - mean(s2)
+})
+
+# 90% percentile confidence interval (for alpha = 0.05)
+ci_90 <- quantile(boot_diffs, probs = c(0.05, 0.95))
+
+# Check against equivalence bounds [-0.10, 0.10]
+bounds <- c(-0.05, 0.05)
+is_equivalent <- (ci_90[1] > bounds[1]) && (ci_90[2] < bounds[2])
+
+ci_90
+is_equivalent

@@ -4,6 +4,7 @@
 # Earnest et al. (2024) Alzheimer's & Dementia
 
 # imports ======
+library(aricode)
 library(colormap)
 library(dplyr)
 library(ggplot2)
@@ -15,8 +16,10 @@ library(tidyr)
 
 # Set paths ======
 PATH.MASTER <- '~/Desktop/atstaging/filesForR/master_with_nps.csv'
-PATH.SCRIPT.STAGING <- '../../rsource/assign_stages.R'
+PATH.SCRIPT.STAGING <- '../rsource/assign_stages.R'
+PATH.SCRIPT.BOOTSTRAP <- '../rsource/bootstrap_staging.R'
 source(PATH.SCRIPT.STAGING)
+source(PATH.SCRIPT.BOOTSTRAP)
 
 # read =====
 master <- read.csv(PATH.MASTER)
@@ -101,69 +104,8 @@ ggplot(data = plot.data, aes(x = threshold, y = Region, fill = Rank)) +
   scale_fill_manual(values=colors) +
   xlab('Cutoff (W-score)')
 # ggsave('wscore_order_heatmap.png', width = 8, height = 3, units = 'in')
-# rerun staging  =====
 
-bootstrap.staging <- function(binary.df, N=5000, seed=NULL) {
-  observed.pos <- colSums(binary.df)
-  order.regions <- names(sort(observed.pos, decreasing = T))
-  
-  comparisons <- t(combn(order.regions, 2))
-  colnames(comparisons) <- c('A', 'B')
-  n.compare <- nrow(comparisons)
-  
-  
-  
-  observed.diffs <- as.data.frame(comparisons)
-  observed.diffs$Diff <- NA
-  for (i in 1:nrow(observed.diffs)) {
-    a <- observed.diffs[i, 'A']
-    b <- observed.diffs[i, 'B']
-    observed.diffs[i, 'Diff'] <- observed.pos[a] - observed.pos[b]
-  }
-  
-  if (! is.null(seed)) {
-    set.seed(42)
-  }
-  
-  # Create holder for nulls for all comparisons
-  nulls <- matrix(data = NA, nrow = n.compare, ncol = N)
-  
-  # run
-  for (n in 1:N) {
-    idx <- sample(1:nrow(binary.df), size = nrow(binary.df), replace = T)
-    boot <- binary.df[idx, ]
-    boot.pos <- colSums(boot)
-    null.pos <- boot.pos - observed.pos
-    
-    for (i in 1:nrow(comparisons)) {
-      a <- comparisons[i, 'A']
-      b <- comparisons[i, 'B']
-      nulls[i, n] <- null.pos[a] - null.pos[b]
-    }
-  }
-  
-  observed.diffs$p <- rowMeans(nulls >= observed.diffs$Diff)
-  observed.diffs$p.corrected <- p.adjust(observed.diffs$p, method = 'fdr')
-  observed.diffs$log.p.corrected <- -log10(observed.diffs$p.corrected)
-  
-  # automatically infer stages
-  # this should be double checked against the graph/differences
-  # but works with many cases I have seen
-  first.rows <- observed.diffs %>% group_by(A) %>% filter(row_number()==1) %>% ungroup()
-  regions.differ <- first.rows$p.corrected < 0.05
-  
-  stages <- rep(1, nrow(first.rows) + 1)
-  stages[2:length(stages)] <- stages[2:length(stages)] + cumsum(regions.differ)
-  names(stages) <- order.regions
-  
-  # return stuff
-  output <- list(
-    data = observed.diffs,
-    stages = stages
-  )
-  
-  return(output)
-}
+# rerun staging  =====
 
 # Test that this returns the original staging
 # as this is not running the exact same code,
@@ -203,7 +145,7 @@ ggplot(data = plot.data, aes(x = threshold, y = Region, fill = Stage)) +
   # scale_fill_manual(values=colors) +
   xlab('Cutoff (W-score)')
 
-# ARI analysis =====
+# AMI analysis =====
 
 # Manually define the staging models 
 # indicated by the staging sensitivty above
@@ -243,3 +185,7 @@ w3.0.assignments <- assign.stages(
   stage.grouping = w3.0,
   atypical = 'NS'
 )
+
+print(AMI(factor(w2.5.assignments), factor(w2.0.assignments)))
+print(AMI(factor(w2.5.assignments), factor(w2.2.assignments)))
+print(AMI(factor(w2.5.assignments), factor(w3.0.assignments)))

@@ -4,6 +4,7 @@
 # Earnest et al. (2024) Alzheimer's & Dementia
 
 # imports ======
+library(cluster)
 library(colormap)
 library(dplyr)
 library(ggplot2)
@@ -15,8 +16,10 @@ library(tidyr)
 
 # Set paths ======
 PATH.MASTER <- '~/Desktop/atstaging/filesForR/master_with_nps.csv'
-PATH.SCRIPT.STAGING <- '../../rsource/assign_stages.R'
+PATH.SCRIPT.STAGING <- '../rsource/assign_stages.R'
+PATH.SCRIPT.BOOTSTRAP <- '../rsource/bootstrap_staging.R'
 source(PATH.SCRIPT.STAGING)
+source(PATH.SCRIPT.BOOTSTRAP)
 
 # read =====
 master <- read.csv(PATH.MASTER)
@@ -68,74 +71,10 @@ pdata <- data.frame(
 ggplot(pdata, aes(x = Observed, y = Region, xmin = CILow, xmax = CIHigh)) +
   geom_pointrange()
 
-# copy in bootstrap staging code =====
-
-bootstrap.staging <- function(binary.df, N=5000, seed=NULL) {
-  observed.pos <- colSums(binary.df)
-  order.regions <- names(sort(observed.pos, decreasing = T))
-  
-  comparisons <- t(combn(order.regions, 2))
-  colnames(comparisons) <- c('A', 'B')
-  n.compare <- nrow(comparisons)
-  
-  
-  
-  observed.diffs <- as.data.frame(comparisons)
-  observed.diffs$Diff <- NA
-  for (i in 1:nrow(observed.diffs)) {
-    a <- observed.diffs[i, 'A']
-    b <- observed.diffs[i, 'B']
-    observed.diffs[i, 'Diff'] <- observed.pos[a] - observed.pos[b]
-  }
-  
-  if (! is.null(seed)) {
-    set.seed(42)
-  }
-  
-  # Create holder for nulls for all comparisons
-  nulls <- matrix(data = NA, nrow = n.compare, ncol = N)
-  
-  # run
-  for (n in 1:N) {
-    idx <- sample(1:nrow(binary.df), size = nrow(binary.df), replace = T)
-    boot <- binary.df[idx, ]
-    boot.pos <- colSums(boot)
-    null.pos <- boot.pos - observed.pos
-    
-    for (i in 1:nrow(comparisons)) {
-      a <- comparisons[i, 'A']
-      b <- comparisons[i, 'B']
-      nulls[i, n] <- null.pos[a] - null.pos[b]
-    }
-  }
-  
-  observed.diffs$p <- rowMeans(nulls >= observed.diffs$Diff)
-  observed.diffs$p.corrected <- p.adjust(observed.diffs$p, method = 'fdr')
-  observed.diffs$log.p.corrected <- -log10(observed.diffs$p.corrected)
-  
-  # automatically infer stages
-  # this should be double checked against the graph/differences
-  # but works with many cases I have seen
-  first.rows <- observed.diffs %>% group_by(A) %>% filter(row_number()==1) %>% ungroup()
-  regions.differ <- first.rows$p.corrected < 0.05
-  
-  stages <- rep(1, nrow(first.rows) + 1)
-  stages[2:length(stages)] <- stages[2:length(stages)] + cumsum(regions.differ)
-  names(stages) <- order.regions
-  
-  # return stuff
-  output <- list(
-    data = observed.diffs,
-    stages = stages
-  )
-  
-  return(output)
-}
-
 # run bootstrap of bootstrap ======
 
-outer.N <- 100
-output <- matrix(NA, nrow = outer.N, ncol = length(training.order))
+outer.N <- 10
+bs.of.bs <- matrix(NA, nrow = outer.N, ncol = length(training.order))
 
 binary.df <- as.data.frame(ifelse(wscores >= 2.5, 1, 0))
 
@@ -145,21 +84,25 @@ for (n in 1:outer.N) {
   idx <- sample(1:nrow(binary.df), size = nrow(binary.df), replace = T)
   boot <- binary.df[idx, ]
   res <- bootstrap.staging(boot, N = 5000)
-  output[n, ] <- res$stages
+  bs.of.bs[n, ] <- res$stages
 }
 
-# ======
+# inspect unique staging sequences ======
 
-sequences <- as.data.frame(output) %>%
+sequences <- as.data.frame(bs.of.bs) %>%
   unite('seq', everything(), sep = "")
-  
-# =======
 
-adj <- matrix(NA, 11, 11)
-for (i in 1:11) {
-  for (j in 1:11) {
-    a <- output[, i]
-    b <- output[, j]
+table(sequences$seq)
+  
+# create an adjacency matrix of regions =====
+
+n.regions <- length(training.order)
+
+adj <- matrix(NA, n.regions, n.regions)
+for (i in 1:n.regions) {
+  for (j in 1:n.regions) {
+    a <- bs.of.bs[, i]
+    b <- bs.of.bs[, j]
     adj[i, j] <- sum(a == b)
   }
 }
@@ -169,12 +112,12 @@ colnames(adj) <- training.order
 rownames(adj) <- training.order
 
 pdata <- adj %>%
-  rownames_to_column('RegionA') %>%
-  pivot_longer(-RegionA, names_to = 'RegionB', values_to = 'Count') %>%
-  mutate(RegionA = factor(RegionA, levels = training.order %>% rev()),
-         RegionB = factor(RegionB, levels = training.order))
+  rownames_to_column('Region A') %>%
+  pivot_longer(-`Region A`, names_to = 'Region B', values_to = 'Count') %>%
+  mutate(`Region A` = factor(`Region A`, levels = training.order %>% rev()),
+         `Region B` = factor(`Region B`, levels = training.order))
 
-ggplot(pdata, aes(x = RegionB, y = RegionA, fill = Count)) + 
+ggplot(pdata, aes(x = `Region B`, y = `Region A`, fill = Count)) + 
   geom_tile(color='black') +
   coord_equal() +
   scale_fill_colormap('viridis') +
@@ -185,9 +128,7 @@ ggplot(pdata, aes(x = RegionB, y = RegionA, fill = Count)) +
     axis.text.x = element_text(angle=45, hjust=1)
   )
 
-# =======
-
-library(cluster)
+# Ward clustering of the adjacency matrix =====
 
 S <- adj / outer.N
 D  <- as.dist(1 - S)
@@ -208,6 +149,14 @@ cl <- cutree(hc, best_k)
 
 # Co-assignment ignores order, so restore it using mean bootstrap stage
 mean_stage <- colMeans(output)
-stage <- setNames(rank(tapply(mean_stage, cl, mean))[as.character(cl)],
-                  names(cl))
+stage <- setNames(rank(tapply(mean_stage, cl, mean))[as.character(cl)], names(cl))
 stage
+
+# Plot silhouette
+
+pdata <- fit %>%
+  as.data.frame()
+
+ggplot(pdata, aes(x = k, y = silhouette)) +
+  geom_line() +
+  theme_bw()
